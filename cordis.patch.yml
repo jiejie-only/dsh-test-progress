@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh-test-progress
+      name: dsh-test-progress
+      config: {}

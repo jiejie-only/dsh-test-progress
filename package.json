@@ -1,0 +1,72 @@
+{
+  "name": "dsh-test-progress",
+  "version": "1.2.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "任务进度侧边栏插件：任意会话、任意多步骤任务（测试、编码、文档、调研等）实时展示当前步骤与已经获得的收获。",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "preview.png",
+    "CHANGELOG.md",
+    "test"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jiejie-only/dsh-test-progress"
+  },
+  "homepage": "https://github.com/jiejie-only/dsh-test-progress#readme",
+  "bugs": {
+    "url": "https://github.com/jiejie-only/dsh-test-progress/issues"
+  },
+  "author": "jiejie-only",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "task-progress",
+    "sidebar"
+  ],
+  "scripts": {
+    "test": "node --import ./test/register-stub.mjs test/test.mjs && node test/client-test.mjs"
+  },
+  "engines": {
+    "dsh": ">=0.3.0-rc.1 <0.4.0",
+    "node": ">=20"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-session-store": ">=0.3.0-rc.1 <0.4.0",
+    "dsh-better-sidebar": ">=0.35.0 <0.37.0"
+  },
+  "peerDependenciesMeta": {
+    "dsh-better-sidebar": {
+      "optional": true
+    }
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-api-session-controller",
+        "dsh-better-sidebar"
+      ]
+    }
+  }
+}
