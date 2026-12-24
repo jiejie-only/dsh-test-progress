@@ -41,6 +41,12 @@ window.__ModuleLoader__.load({
       'notes.label': '过程记录',
       'footer.live': '实时同步中',
       'footer.synced': '已同步',
+      'stale.hint': '会话当前未在运行，进度仍为「进行中」（最后更新 {time}）——可能未收尾。',
+      'update.button': '更新',
+      'update.sending': '更新中…',
+      'update.done': '已更新',
+      'update.failed': '更新失败',
+      'update.hint': '重新读取任务进度并刷新面板显示',
       'copy.button': '复制进度',
       'copy.done': '已复制',
       'copy.failed': '复制失败',
@@ -97,6 +103,12 @@ window.__ModuleLoader__.load({
       'notes.label': 'Notes',
       'footer.live': 'Syncing live',
       'footer.synced': 'Synced',
+      'stale.hint': 'This session is not running and the progress is still "In progress" (last update {time}) — it may not have been finalized.',
+      'update.button': 'Update',
+      'update.sending': 'Updating…',
+      'update.done': 'Updated',
+      'update.failed': 'Update failed',
+      'update.hint': 'Re-read the task progress and refresh the panel display',
       'copy.button': 'Copy progress',
       'copy.done': 'Copied',
       'copy.failed': 'Copy failed',
@@ -188,9 +200,13 @@ window.__ModuleLoader__.load({
 .dtp-badge{font-size:11px;line-height:18px;padding:0 8px;border-radius:999px;font-weight:600;white-space:nowrap}
 .dtp-badge-active{color:#3b82f6;background:rgba(59,130,246,.14)}
 .dtp-badge-completed{color:#22c55e;background:rgba(34,197,94,.14)}
-.dtp-copy{font:inherit;font-size:11px;line-height:18px;padding:1px 8px;border-radius:999px;border:1px solid var(--dtp-border);background:var(--dtp-card);color:var(--dtp-muted);cursor:pointer}
-.dtp-copy:hover{color:var(--dtp-text);border-color:var(--dtp-brand)}
-.dtp-copy:focus-visible{outline:2px solid var(--dtp-brand);outline-offset:1px}
+.dtp-copy,.dtp-update{font:inherit;font-size:11px;line-height:18px;padding:1px 8px;border-radius:999px;border:1px solid var(--dtp-border);background:var(--dtp-card);color:var(--dtp-muted);cursor:pointer}
+.dtp-copy:hover,.dtp-update:hover{color:var(--dtp-text);border-color:var(--dtp-brand)}
+.dtp-copy:focus-visible,.dtp-update:focus-visible{outline:2px solid var(--dtp-brand);outline-offset:1px}
+.dtp-update{color:var(--dtp-brand);border-color:var(--dtp-brand)}
+.dtp-update:hover{background:rgba(59,130,246,.12)}
+.dtp-update:disabled{opacity:.55;cursor:default}
+.dtp-stale{border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.12);color:#b45309;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 .dtp-target-card{border:1px solid var(--dtp-border);background:var(--dtp-card);border-radius:10px;padding:10px 12px;margin-bottom:12px}
 .dtp-target-row{display:flex;align-items:center;gap:7px;min-width:0}
 .dtp-target-icon{color:var(--dtp-brand);display:flex;flex:none}
@@ -452,6 +468,18 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function isSessionRunning(ctx, sessionId) {
+      try {
+        const sessions = sessionsOf(ctx)
+        const snap = sessions && sessions.list && typeof sessions.list.getSnapshot === 'function' ? sessions.list.getSnapshot() : null
+        const row = snap && snap.byId ? snap.byId[sessionId] : null
+        if (row && typeof row.running === 'boolean') return row.running
+      } catch (error) {
+        // unknown running state: no hint shown
+      }
+      return null
+    }
+
     function Elapsed(props) {
       const [now, setNow] = useState(function () {
         return Date.now()
@@ -600,25 +628,34 @@ window.__ModuleLoader__.load({
       const [progress, setProgress] = useState(function () {
         return readProgress(ctx, sessionId)
       })
+      const [running, setRunning] = useState(function () {
+        return isSessionRunning(ctx, sessionId)
+      })
       const [copyState, setCopyState] = useState('')
+      const [updateState, setUpdateState] = useState('')
+
+      const refreshFromStore = function () {
+        setRunning(isSessionRunning(ctx, sessionId))
+        const next = readProgress(ctx, sessionId)
+        setProgress(function (prev) {
+          if (prev === next) return prev
+          if (prev && next && prev.runId === next.runId && prev.updatedAt === next.updatedAt && prev.status === next.status) {
+            try {
+              if (JSON.stringify(prev) === JSON.stringify(next)) return prev
+            } catch (error) {
+              // fall through to replace
+            }
+          }
+          return next
+        })
+      }
 
       useEffect(
         function () {
           let alive = true
           const refresh = function () {
             if (!alive) return
-            const next = readProgress(ctx, sessionId)
-            setProgress(function (prev) {
-              if (prev === next) return prev
-              if (prev && next && prev.runId === next.runId && prev.updatedAt === next.updatedAt && prev.status === next.status) {
-                try {
-                  if (JSON.stringify(prev) === JSON.stringify(next)) return prev
-                } catch (error) {
-                  // fall through to replace
-                }
-              }
-              return next
-            })
+            refreshFromStore()
           }
           refresh()
           let offList = null
@@ -678,12 +715,49 @@ window.__ModuleLoader__.load({
         [copyState]
       )
 
+      useEffect(
+        function () {
+          if (updateState !== 'ok' && updateState !== 'fail') return undefined
+          const timer = setTimeout(function () {
+            setUpdateState('')
+          }, 1600)
+          return function () {
+            clearTimeout(timer)
+          }
+        },
+        [updateState]
+      )
+
       const active = !!(progress && progress.status === 'active')
 
       const handleCopy = function () {
         if (!progress) return
         copyToClipboard(buildCopyText(progress, t)).then(function (ok) {
           setCopyState(ok ? 'ok' : 'fail')
+        })
+      }
+
+      const handleUpdate = function () {
+        if (updateState === 'sending') return
+        setUpdateState('sending')
+        const tasks = []
+        try {
+          const sessions = sessionsOf(ctx)
+          if (sessions) {
+            if (typeof sessions.refresh === 'function') tasks.push(Promise.resolve(sessions.refresh()))
+            if (typeof sessions.refreshProjections === 'function' && sessionId) {
+              tasks.push(Promise.resolve(sessions.refreshProjections(sessionId)))
+            }
+          }
+        } catch (error) {
+          tasks.push(Promise.reject(error))
+        }
+        Promise.allSettled(tasks).then(function (results) {
+          refreshFromStore()
+          const failed = results.some(function (result) {
+            return result.status === 'rejected'
+          })
+          setUpdateState(failed ? 'fail' : 'ok')
         })
       }
 
@@ -696,11 +770,29 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dtp-title-dot' + (active ? ' active' : '') }),
           h('span', null, t('header.title'))
         ),
-        progress
-          ? h(
-              'div',
-              { className: 'dtp-header-right' },
-              h(
+        h(
+          'div',
+          { className: 'dtp-header-right' },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'dtp-update',
+              onClick: handleUpdate,
+              disabled: updateState === 'sending',
+              'aria-label': t('update.hint'),
+              title: t('update.hint'),
+            },
+            updateState === 'sending'
+              ? t('update.sending')
+              : updateState === 'ok'
+                ? t('update.done')
+                : updateState === 'fail'
+                  ? t('update.failed')
+                  : t('update.button')
+          ),
+          progress
+            ? h(
                 'button',
                 {
                   type: 'button',
@@ -710,8 +802,10 @@ window.__ModuleLoader__.load({
                   title: t('copy.button'),
                 },
                 copyState === 'ok' ? t('copy.done') : copyState === 'fail' ? t('copy.failed') : t('copy.button')
-              ),
-              h(
+              )
+            : null,
+          progress
+            ? h(
                 'span',
                 {
                   className: 'dtp-badge ' + (progress.status === 'completed' ? 'dtp-badge-completed' : 'dtp-badge-active'),
@@ -719,8 +813,8 @@ window.__ModuleLoader__.load({
                 },
                 progress.status === 'completed' ? t('status.completed') : t('status.active')
               )
-            )
-          : null
+            : null
+        )
       )
 
       if (!progress) {
@@ -808,6 +902,15 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dtp-current-label' }, h('span', { className: 'dtp-pulse-dot' }), t('current.label')),
               h('div', { className: 'dtp-current-title' }, current.title),
               current.note ? h('div', { className: 'dtp-current-note' }, current.note) : null
+            )
+          : null
+
+      const staleBox =
+        active && running === false
+          ? h(
+              'div',
+              { className: 'dtp-stale', role: 'note' },
+              t('stale.hint', { time: formatTime(progress.updatedAt, tag) })
             )
           : null
 
@@ -958,6 +1061,7 @@ window.__ModuleLoader__.load({
         'div',
         { className: 'dtp-root', 'data-test-progress-root': 'panel' },
         header,
+        staleBox,
         targetCard,
         progressBlock,
         currentBox,
@@ -1021,6 +1125,33 @@ window.__ModuleLoader__.load({
             return null
           },
         })
+
+        // HMR 换掉模块后，已打开的原生侧栏标签仍挂着旧组件（better-sidebar 的
+        // NativeTabBody 只在记录变更等时机重渲染，而它重渲染时才重新读取
+        // descriptor.component）。这里对每个已打开的「任务进度」原生标签做一次
+        // 无副作用的 updateTab，触发记录通知 → NativeTabBody 重渲染 → 换用新组件。
+        const refreshOpenTabBodies = function () {
+          if (typeof sidebar.updateTab !== 'function') return
+          let rows = []
+          try {
+            const right = typeof ctx.get === 'function' ? ctx.get('sidebarRight') : null
+            const inventory = right && right.openTabs
+            if (inventory && typeof inventory.getSnapshot === 'function') {
+              rows = inventory.getSnapshot() || []
+            }
+          } catch (error) {
+            rows = []
+          }
+          for (const row of rows) {
+            if (!row || row.kind !== TAB_TYPE) continue
+            try {
+              sidebar.updateTab(row.tabId, { title: t('tab.title') }, row.sessionId)
+            } catch (error) {
+              // ignore
+            }
+          }
+        }
+        refreshOpenTabBodies()
 
         const lastOpened = new Map()
         let disposed = false

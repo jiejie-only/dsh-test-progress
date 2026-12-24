@@ -11,6 +11,7 @@ A "Task Progress" sidebar plugin for DSH (DeepSeek Harness): in any session and 
 - Tab badge: `done/total` while active; `✓` for a finished run that was never opened.
 - Task summary and "previous run" summary: shown after `finish`; the next `start` keeps the last finished run's summary.
 - Copy progress button: builds a localized text snapshot and copies it (clipboard API with `textarea + execCommand` fallback).
+- Update button: re-reads the session list and the task-progress projection (`sessions.refresh()` and `sessions.refreshProjections(sessionId)`) and refreshes the panel display; it never sends anything into the session. Available in any state; it shows "Updating…" while refreshing, "Updated" on success and "Update failed" on failure.
 - zh / en UI copy registered through the Client locale service (`ctx.locale.register`); falls back to built-in Chinese when the locale service is absent.
 - Accessibility: `role="progressbar"` with `aria-valuenow`, `aria-live="polite"` on the current-step area, `role="status"` on the state badge.
 - Backward compatible: the legacy event type `test-progress/update` is still read by the projection.

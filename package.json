@@ -1,6 +1,6 @@
 {
   "name": "dsh-test-progress",
-  "version": "1.2.0",
+  "version": "1.2.3",
   "license": "MIT",
   "type": "module",
   "description": "任务进度侧边栏插件：任意会话、任意多步骤任务（测试、编码、文档、调研等）实时展示当前步骤与已经获得的收获。",

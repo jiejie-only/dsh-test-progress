@@ -11,6 +11,7 @@ DSH 右侧边栏「任务进度」插件：任意会话、任意多步骤任务�
 - 标签页徽章：进行中显示 `已完成/总步骤`，已结束但从未打开过的任务显示 `✓`（打开面板后消失）。
 - 任务总结与「上一轮」摘要：`finish` 后展示任务总结；下一轮 `start` 会保留上一轮已结束任务的总结。
 - 头部「复制进度」按钮：按当前语言生成文本快照并复制到剪贴板（`navigator.clipboard`，失败回退 `textarea + execCommand`）。
+- 头部「更新」按钮：点击后调用 `sessions.refresh()` 与 `sessions.refreshProjections(sessionId)` 重新读取会话列表与任务进度投影，再刷新面板显示，不向会话发送任何消息。任意状态下都可用；更新中按钮禁用并显示「更新中…」，成功短暂显示「已更新」，失败显示「更新失败」。
 - 界面文案支持 zh / en（`ctx.locale.register` 注册 `dsh-test-progress` 命名空间），语言切换即时生效，缺少 locale 服务时回退内置中文。
 - 可访问性：进度条 `role="progressbar"` + `aria-valuenow`，当前步骤区 `aria-live="polite"`，状态徽章 `role="status"`。
 - 历史兼容：会话日志中的旧事件类型 `test-progress/update` 仍被投影读取。

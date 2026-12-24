@@ -33,6 +33,7 @@ const GUIDANCE = `## 任务进度实时面板（test_progress）
 3. 每获得一个关键发现或阶段成果（漏洞、可用凭据、接口数据、关键情报、定位到的根因、完成的改动）立刻调用 action:"finding"，写清 title、severity（critical/high/medium/low/info）、detail、evidence、location；不要攒到最后。
 4. 关键过程节点用 action:"note" 记录。
 5. 全部结束时调用 action:"finish"，写 summary。
+6. start 之后必须持续推进到收尾：每完成一步立即 step，全部结束（完成、被阻塞或放弃）时务必 finish，不要只 start 一次就再也不更新。上下文被压缩或隔了几轮之后，若进度仍是 active，先 get 看一眼并补上 step / finish，别让面板停在第一步。
 步骤与发现要具体、可读，使用用户的语言。单步问答或一句话就能完成的事不用调用。
 避免写入超长文本：evidence 最多 4000 字符、detail 2000 字符、note 1000 字符、summary 2000 字符，超出会被截断并标注；notes 只保留最近 50 条，findings 上限 100 条，步骤上限 50 条。`
 
@@ -297,7 +298,8 @@ export async function apply(ctx) {
       '实时维护当前会话的任务进度面板（右侧边栏「任务进度」）。任何会话的任何多步骤任务都可以使用（渗透测试、漏洞扫描、信息收集、CTF、编码改造、文档撰写、调研分析、运维排障等）；工具名沿用 test_progress，不限测试任务：' +
       'action=start 开始并规划步骤；action=step 推进/更新步骤（status: pending/in_progress/completed/blocked/skipped，可带 note）；' +
       'action=finding 记录当前收获（title、severity、detail、evidence、location）；action=note 记录过程备注；' +
-      'action=finish 结束并写 summary；action=get 查看当前进度。每次调用都会立即刷新侧边栏。',
+      'action=finish 结束并写 summary；action=get 查看当前进度。每次调用都会立即刷新侧边栏。' +
+      'start 之后要持续用 step 更新步骤，全部结束（含被阻塞或放弃）时务必调用 finish 收尾；上下文压缩或隔轮后进度仍为 active 时先 get 再补收尾。',
     parameters: {
       type: 'object',
       additionalProperties: false,
